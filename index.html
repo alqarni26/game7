@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لعبة مراجعة الوحدة الأولى</title>
+  <style>
+    :root{
+      --bg:#0f172a; /* slate-900 */
+      --card:#111827ee; /* gray-900 */
+      --ink:#e5e7eb; /* gray-200 */
+      --muted:#94a3b8; /* slate-400 */
+      --primary:#00b4d8; /* هوية المدرسة */
+      --accent:#e63946; /* هوية المدرسة */
+      --good:#10b981; /* emerald */
+      --bad:#ef4444;  /* red */
+      --warn:#f59e0b; /* amber */
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Segoe UI Emoji; 
+      background: radial-gradient(1000px 600px at 50% -10%, #1f2937 0%, var(--bg) 60%, #0b1222 100%);
+      color:var(--ink);
+      display:flex;align-items:center;justify-content:center;
+    }
+    .app{width:min(1100px,100%); padding:24px}
+    .glass{background:linear-gradient(160deg,#101827d9,#0b152ad9); backdrop-filter: blur(8px); border:1px solid #33415555; border-radius:20px; box-shadow:0 10px 40px #0008;}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+    header h1{margin:0;font-size:clamp(18px,3vw,28px);letter-spacing:.5px}
+    header .controls{display:flex;gap:8px;align-items:center}
+    .btn{cursor:pointer; border:1px solid #334155; background:#1f2937; color:var(--ink); padding:10px 14px; border-radius:14px; font-weight:600; transition:.2s;}
+    .btn:hover{transform:translateY(-1px); box-shadow:0 6px 18px #0006}
+    .btn.primary{background:linear-gradient(135deg,var(--primary),#0093b8); border:none; color:#001018}
+    .btn.warn{background:linear-gradient(135deg,var(--warn),#f97316); border:none; color:#231800}
+    .btn.good{background:linear-gradient(135deg,var(--good),#059669); border:none; color:#00140b}
+    .btn.ghost{background:transparent;border:1px dashed #334155}
+
+    .screen{display:none}
+    .screen.active{display:block}
+
+    .card{padding:22px;border-radius:16px;border:1px solid #33415555;background:#0b1324cc}
+
+    .grid{display:grid;gap:14px}
+
+    /* Start Screen */
+    #start .form{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+    #start label{font-size:14px;color:var(--muted)}
+    #start input, #start select{width:100%; padding:10px 12px; border-radius:12px; border:1px solid #334155; background:#0b1220; color:var(--ink)}
+
+    /* Game */
+    #hud{display:flex;gap:10px;flex-wrap:wrap; align-items:center; justify-content:space-between;margin-bottom:12px}
+    .pill{padding:6px 10px;border-radius:999px;border:1px solid #334155;background:#0b1220;color:var(--muted);font-weight:600}
+    .pill b{color:var(--ink)}
+
+    #questionBox{display:grid; gap:14px}
+    #qtext{font-size:clamp(18px,2.6vw,26px);line-height:1.5}
+    .choices{display:grid; gap:12px}
+    .choice{position:relative; list-style:none; padding:14px 16px; border-radius:14px; border:1px solid #374151; background:#0d152a; cursor:pointer; font-weight:600}
+    .choice:hover{border-color:#64748b}
+    .choice.correct{border-color:var(--good); background:#052d22}
+    .choice.wrong{border-color:var(--bad); background:#2a0d12}
+    .choice.locked{opacity:.6; pointer-events:none}
+
+    #footerBar{display:flex; gap:10px; align-items:center; justify-content:space-between; margin-top:6px}
+
+    /* End Screen */
+    #resultStats{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px}
+    .stat{background:#0b1220; border:1px solid #334155; border-radius:14px; padding:14px; text-align:center}
+    .stat .big{font-size:28px; font-weight:800}
+
+    /* Teacher Panel */
+    #panel .flex{display:flex; gap:14px; flex-wrap:wrap}
+    textarea, input[type="number"], input[type="text"]{width:100%; padding:10px; border-radius:12px; border:1px solid #334155; background:#0b1220; color:var(--ink)}
+    table{width:100%; border-collapse:collapse}
+    th,td{border-bottom:1px solid #33415566; padding:8px; text-align:right}
+    th{color:var(--muted)}
+    .mini{font-size:12px; color:var(--muted)}
+
+    /* Confetti */
+    canvas#confetti{position:fixed; inset:0; pointer-events:none}
+
+    /* Responsive */
+    @media (max-width:760px){
+      #start .form{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti"></canvas>
+  <div class="app">
+    <header>
+      <h1>🎮 لعبة مراجعة – الوحدة الأولى</h1>
+      <br>
+      <h5>إعداد الأستاذ : راشد القرني-معلم تقنية معلومات</h5>
+      <div class="controls">
+        <button class="btn" id="btnPanel">⚙️ لوحة المعلّم</button>
+        <button class="btn ghost" id="btnExport">⬇️ تصدير الأسئلة</button>
+        <label class="btn ghost" for="fileImport" title="استيراد JSON/CSV">📂 استيراد<input id="fileImport" type="file" accept=".json,.csv" hidden></label>
+      </div>
+    </header>
+
+    <!-- START SCREEN -->
+    <section id="start" class="screen active glass card">
+      <div class="grid" style="gap:18px">
+        <p class="mini">أدخل اسمك، وحدّد الإعدادات، ثم اضغط “ابدأ”. يمكنك إضافة عدد غير محدود من الأسئلة من لوحة المعلّم.</p>
+        <div class="form">
+          <div>
+            <label>اسم اللاعب</label>
+            <input id="playerName" placeholder="مثال: تميم بن راشد" />
+          </div>
+          <div>
+            <label>مدة السؤال (ثوانٍ)</label>
+            <input id="secPerQ" type="number" min="0" value="20" />
+          </div>
+          <div>
+            <label>عدد الأسئلة</label>
+            <select id="countSelect">
+              <option value="all">كل الأسئلة</option>
+              <option value="10">10</option>
+              <option value="15">15</option>
+              <option value="20">20</option>
+              <option value="30">30</option>
+            </select>
+          </div>
+          <div>
+            <label>خيارات اللعب</label>
+            <select id="modeSelect">
+              <option value="classic">نمط كلاسيكي (3 محاولات)</option>
+              <option value="zen">نمط بلا مؤقّت</option>
+              <option value="speed">نمط السرعة (نقاط إضافية)</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap">
+          <button class="btn primary" id="btnStart">🚀 ابدأ اللعب</button>
+          <button class="btn" id="btnSample">➕ إضافة أسئلة تجريبية</button>
+          <button class="btn warn" id="btnClear">🗑️ مسح بنك الأسئلة</button>
+        </div>
+        <p class="mini">اختصارات: الأرقام 1-4 لاختيار الإجابة، Enter للانتقال التالي.</p>
+      </div>
+    </section>
+
+    <!-- GAME SCREEN -->
+    <section id="game" class="screen glass card">
+      <div id="hud">
+        <div class="pill">👤 اللاعب: <b id="hudName">—</b></div>
+        <div class="pill">⭐ النقاط: <b id="hudScore">0</b></div>
+        <div class="pill">🔥 السلسلة: <b id="hudStreak">0</b></div>
+        <div class="pill">❤️ المحاولات: <b id="hudLives">3</b></div>
+        <div class="pill">⏱️ الوقت: <b id="hudTime">—</b></div>
+        <div class="pill">📚 السؤال: <b id="hudIndex">0/0</b></div>
+      </div>
+
+      <div id="questionBox" class="card">
+        <div id="qtext">—</div>
+        <ul id="choices" class="choices"></ul>
+        <div id="footerBar">
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn" id="btnSkip" title="تجاوز سؤال (مرة لكل لعبة)">⏭️ تجاوز</button>
+            <button class="btn" id="btn5050" title="حذف خيارين (مرة لكل لعبة)">🌓 50/50</button>
+          </div>
+          <button class="btn primary" id="btnNext" disabled>السؤال التالي ↩︎</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- END SCREEN -->
+    <section id="end" class="screen glass card">
+      <h2 style="margin-top:0">🎉 أحسنت يا <span id="endName">اللاعب</span>!</h2>
+      <div id="resultStats">
+        <div class="stat"><div>النقاط</div><div class="big" id="statScore">0</div></div>
+        <div class="stat"><div>الدقة</div><div class="big" id="statAcc">0%</div></div>
+        <div class="stat"><div>إجابات صحيحة</div><div class="big" id="statRight">0</div></div>
+        <div class="stat"><div>إجابات خاطئة</div><div class="big" id="statWrong">0</div></div>
+        <div class="stat"><div>أطول سلسلة</div><div class="big" id="statBest">0</div></div>
+        <div class="stat"><div>الزمن</div><div class="big" id="statTime">—</div></div>
+      </div>
+      <div style="display:flex; gap:10px; margin-top:14px; flex-wrap:wrap">
+        <button class="btn primary" id="btnReplay">🔁 العب مجددًا</button>
+        <button class="btn" id="btnHome">🏠 الصفحة الرئيسية</button>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3 style="margin-top:0">🏆 لوحة المتصدرين (محليًا)</h3>
+        <table id="board"></table>
+      </div>
+    </section>
+
+    <!-- TEACHER PANEL -->
+    <section id="panel" class="screen glass card">
+      <h2 style="margin-top:0">⚙️ لوحة المعلّم – إدارة بنك الأسئلة</h2>
+      <p class="mini">يمكنك إضافة عدد غير محدود من الأسئلة. يدعم الاستيراد من CSV / JSON والحفظ التلقائي في المتصفح.</p>
+
+      <div class="grid" style="grid-template-columns:1.2fr .8fr">
+        <div class="card">
+          <h3 style="margin-top:0">➕ إضافة / تعديل سؤال</h3>
+          <div class="grid">
+            <input id="fQ" placeholder="نص السؤال" />
+            <input id="fA" placeholder="الخيار (أ)" />
+            <input id="fB" placeholder="الخيار (ب)" />
+            <input id="fC" placeholder="الخيار (ج)" />
+            <input id="fD" placeholder="الخيار (د)" />
+            <select id="fCorrect">
+              <option value="A">الإجابة الصحيحة: أ</option>
+              <option value="B">الإجابة الصحيحة: ب</option>
+              <option value="C">الإجابة الصحيحة: ج</option>
+              <option value="D">الإجابة الصحيحة: د</option>
+            </select>
+            <div class="flex">
+              <button class="btn good" id="btnSaveQ">💾 حفظ (جديد/تحديث)</button>
+              <button class="btn warn" id="btnResetForm">↺ مسح الحقول</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0">📥 إضافة مجمّعة (CSV)</h3>
+          <p class="mini">الصيغة: <code>question,A,B,C,D,correct</code> — حيث correct إحدى القيم: A/B/C/D.</p>
+          <textarea id="bulk" rows="8" placeholder="مثال:\nما هي عاصمة عُمان؟,مسقط,صلالة,نزوى,صحار,A\nHTML اختصار لـ؟,HyperText Markup Language,...,D"></textarea>
+          <div class="flex">
+            <button class="btn" id="btnParseCSV">📚 أضف من النص</button>
+            <button class="btn ghost" id="btnDownloadCSV">📄 نموذج CSV</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3 style="margin:0 0 8px 0">📚 جميع الأسئلة (<span id="qCount">0</span>)</h3>
+        <table id="qTable"></table>
+      </div>
+
+      <div style="display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; justify-content:space-between">
+        <div class="flex">
+          <button class="btn primary" id="btnBackToStart">✅ جاهز – العودة للبدء</button>
+        </div>
+        <div class="flex">
+          <button class="btn ghost" id="btnExport2">⬇️ تصدير JSON</button>
+          <button class="btn warn" id="btnClear2">🗑️ مسح الكل</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /*********** بيانات ***********/
+    const LS_KEY = 'unit1_quiz_bank_v1';
+    const LS_BOARD = 'unit1_quiz_board_v1';
+
+    /** هيكل السؤال **/
+    // { id, q, A, B, C, D, correct }
+
+    let bank = loadBank();
+
+    function loadBank(){
+      try{ const raw = localStorage.getItem(LS_KEY); return raw? JSON.parse(raw) : []; } catch{ return [] }
+    }
+    function saveBank(){ localStorage.setItem(LS_KEY, JSON.stringify(bank)); renderTable(); }
+
+    /*********** عناصر DOM ***********/
+    const screens = { start:$('#start'), game:$('#game'), end:$('#end'), panel:$('#panel') };
+    const btnStart = $('#btnStart');
+    const btnSample = $('#btnSample');
+    const btnClear = $('#btnClear');
+    const btnPanel = $('#btnPanel');
+    const btnExport = $('#btnExport');
+    const fileImport = $('#fileImport');
+
+    const playerName = $('#playerName');
+    const secPerQ = $('#secPerQ');
+    const countSelect = $('#countSelect');
+    const modeSelect = $('#modeSelect');
+
+    const hud = {
+      name: $('#hudName'), score: $('#hudScore'), streak: $('#hudStreak'), lives: $('#hudLives'),
+      time: $('#hudTime'), index: $('#hudIndex')
+    };
+    const qtext = $('#qtext');
+    const choicesUL = $('#choices');
+    const btnNext = $('#btnNext');
+    const btnSkip = $('#btnSkip');
+    const btn5050 = $('#btn5050');
+
+    const endName = $('#endName');
+    const statScore = $('#statScore');
+    const statAcc = $('#statAcc');
+    const statRight = $('#statRight');
+    const statWrong = $('#statWrong');
+    const statBest = $('#statBest');
+    const statTime = $('#statTime');
+    const boardTable = $('#board');
+    const btnReplay = $('#btnReplay');
+    const btnHome = $('#btnHome');
+
+    // Panel
+    const fQ=$('#fQ'), fA=$('#fA'), fB=$('#fB'), fC=$('#fC'), fD=$('#fD'), fCorrect=$('#fCorrect');
+    const btnSaveQ=$('#btnSaveQ'), btnResetForm=$('#btnResetForm');
+    const bulk=$('#bulk');
+    const btnParseCSV=$('#btnParseCSV');
+    const btnDownloadCSV=$('#btnDownloadCSV');
+    const btnBackToStart=$('#btnBackToStart');
+    const qTable=$('#qTable');
+    const qCount=$('#qCount');
+    const btnExport2=$('#btnExport2');
+    const btnClear2=$('#btnClear2');
+
+    function $(sel){return document.querySelector(sel)}
+    function show(id){ Object.values(screens).forEach(s=>s.classList.remove('active')); screens[id].classList.add('active'); }
+
+    /*********** أدوات ***********/
+    const rand = (n)=> Math.floor(Math.random()*n);
+    const shuffle = (arr)=> arr.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+
+    function exportJSON(){
+      const blob = new Blob([JSON.stringify(bank,null,2)],{type:'application/json'});
+      const a = document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download='questions_unit1.json'; a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function downloadCSVTemplate(){
+      const sample = 'question,A,B,C,D,correct\nما هي عاصمة عُمان؟,مسقط,صلالة,نزوى,صحار,A\nHTML اختصار لـ؟,HyperText Markup Language,Home Tool Markup,Hyperlink Text Maker,HyperText Mix Language,A';
+      const blob = new Blob([sample],{type:'text/csv;charset=utf-8;'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='template_unit1.csv'; a.click(); URL.revokeObjectURL(a.href);
+    }
+
+    function importFile(file){
+      const reader = new FileReader();
+      reader.onload = ()=>{
+        try{
+          if(file.name.endsWith('.json')){
+            const arr = JSON.parse(reader.result);
+            if(Array.isArray(arr)) { bank = normalizeArray(arr); saveBank(); alert('تم الاستيراد (JSON).'); }
+            else alert('صيغة JSON غير صحيحة');
+          } else if(file.name.endsWith('.csv')){
+            const rows = reader.result.split(/\r?\n/).filter(Boolean);
+            const out=[]; const header = rows[0].split(',');
+            const hasHeader = header[0].includes('question');
+            for(let i=hasHeader?1:0;i<rows.length;i++){
+              const cols = safeSplitCSV(rows[i]);
+              if(cols.length>=6){
+                out.push({ id: crypto.randomUUID(), q: cols[0], A: cols[1], B: cols[2], C: cols[3], D: cols[4], correct: (cols[5]||'').trim().toUpperCase() });
+              }
+            }
+            bank = bank.concat(out); saveBank(); alert('تم الاستيراد (CSV): '+out.length+' سؤال');
+          }
+        }catch(e){ alert('تعذّر الاستيراد: '+e.message); }
+      };
+      reader.readAsText(file,'utf-8');
+    }
+
+    function normalizeArray(arr){
+      return arr.map(x=>({
+        id: x.id||crypto.randomUUID(), q:x.q||x.question||'',
+        A: x.A||x.a||x.optA||'', B:x.B||x.b||x.optB||'', C:x.C||x.c||x.optC||'', D:x.D||x.d||x.optD||'',
+        correct: (x.correct||x.answer||'A').toString().trim().toUpperCase()
+      })).filter(x=>x.q && x.A && x.B && x.C && x.D);
+    }
+
+    function safeSplitCSV(line){
+      // بسيط يدعم الفواصل داخل علامات اقتباس
+      const res=[]; let cur=''; let inQ=false;
+      for(let i=0;i<line.length;i++){
+        const ch=line[i];
+        if(ch==='"') { inQ=!inQ; continue; }
+        if(ch===',' && !inQ){ res.push(cur); cur=''; } else cur+=ch;
+      }
+      res.push(cur); return res.map(s=>s.trim());
+    }
+
+    /*********** لوحة المعلم ***********/
+    let editId=null;
+
+    function renderTable(){
+      qCount.textContent = bank.length;
+      if(!bank.length){ qTable.innerHTML = '<tr><td class="mini">لا توجد أسئلة بعد.</td></tr>'; return; }
+      const rows = bank.map((x,i)=>`<tr>
+        <td style="width:44px" class="mini">${i+1}</td>
+        <td>${escapeHTML(x.q)}</td>
+        <td class="mini">ص: ${x.correct}</td>
+        <td style="width:200px">
+          <button class="btn mini" onclick="editRow('${x.id}')">تعديل</button>
+          <button class="btn mini warn" onclick="delRow('${x.id}')">حذف</button>
+        </td>
+      </tr>`).join('');
+      qTable.innerHTML = '<tr><th>#</th><th>السؤال</th><th>الإجابة</th><th></th></tr>'+rows;
+    }
+
+    function editRow(id){
+      const x = bank.find(o=>o.id===id); if(!x) return;
+      editId=id; fQ.value=x.q; fA.value=x.A; fB.value=x.B; fC.value=x.C; fD.value=x.D; fCorrect.value=x.correct;
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+    function delRow(id){ bank = bank.filter(o=>o.id!==id); saveBank(); }
+
+    btnSaveQ.onclick = ()=>{
+      const obj={ id: editId||crypto.randomUUID(), q:fQ.value.trim(), A:fA.value.trim(), B:fB.value.trim(), C:fC.value.trim(), D:fD.value.trim(), correct:fCorrect.value };
+      if(!obj.q || !obj.A || !obj.B || !obj.C || !obj.D) { alert('أكمل الحقول.'); return; }
+      if(!['A','B','C','D'].includes(obj.correct)) { alert('حدّد الإجابة الصحيحة.'); return; }
+      if(editId){ bank = bank.map(x=>x.id===editId?obj:x); editId=null; }
+      else { bank.push(obj); }
+      [fQ,fA,fB,fC,fD].forEach(el=>el.value='');
+      saveBank();
+    };
+    btnResetForm.onclick = ()=>{ editId=null; [fQ,fA,fB,fC,fD].forEach(el=>el.value=''); fCorrect.value='A'; };
+
+    btnParseCSV.onclick = ()=>{
+      const lines = bulk.value.split(/\r?\n/).filter(Boolean);
+      const added=[]; for(const ln of lines){
+        const cols=safeSplitCSV(ln); if(cols.length<6) continue;
+        added.push({ id: crypto.randomUUID(), q: cols[0], A: cols[1], B: cols[2], C: cols[3], D: cols[4], correct: (cols[5]||'').trim().toUpperCase() });
+      }
+      if(!added.length) return alert('لم يتم العثور على أسطر صحيحة.');
+      bank=bank.concat(added); saveBank(); alert('تمت إضافة '+added.length+' سؤال.');
+    };
+
+    btnDownloadCSV.onclick = downloadCSVTemplate;
+    btnBackToStart.onclick = ()=> show('start');
+
+    btnExport2.onclick = exportJSON;
+    btnClear2.onclick = ()=>{ if(confirm('مسح جميع الأسئلة؟')){ bank=[]; saveBank(); }}
+
+    /*********** استيراد/تصدير خارجي ***********/
+    btnExport.onclick = exportJSON;
+    fileImport.onchange = (e)=>{ const f=e.target.files[0]; if(f) importFile(f); e.target.value=''; };
+
+    /*********** شاشة البدء ***********/
+    btnSample.onclick = ()=>{
+      const sample=[
+        {q:'الإنترنت هو شبكة من؟',A:'الشبكات',B:'الأجهزة الفردية فقط',C:'الهواتف فقط',D:'الأقمار الصناعية فقط',correct:'A'},
+        {q:'اختصار HTML هو:',A:'Hyperlink Text Maker',B:'Home Tool Markup',C:'HyperText Markup Language',D:'High Tech Multi Language',correct:'C'},
+        {q:'أداة التخزين الدائمة في الحاسوب:',A:'RAM',B:'SSD/HDD',C:'Cache',D:'CPU',correct:'B'},
+        {q:'أي نظام تشغيل يُعد مفتوح المصدر؟',A:'Windows',B:'macOS',C:'Linux',D:'iOS',correct:'C'},
+        {q:'البريد الإلكتروني مثال على:',A:'خدمة ويب',B:'نظام تشغيل',C:'محرّر صور',D:'لغة برمجة',correct:'A'}
+      ].map(x=>({id:crypto.randomUUID(),...x}));
+      bank = bank.concat(sample); saveBank(); renderTable(); alert('تمت إضافة أسئلة تجريبية.');
+    };
+
+    btnClear.onclick = ()=>{ if(confirm('مسح بنك الأسئلة بالكامل؟')){ bank=[]; saveBank(); }}
+
+    btnPanel.onclick = ()=>{ renderTable(); show('panel'); };
+
+    btnStart.onclick = ()=>{
+      if(bank.length===0){ alert('أضف أسئلة أولاً من لوحة المعلّم.'); return; }
+      startGame();
+    };
+
+    /*********** منطق اللعبة ***********/
+    let game = null; // حالة اللعبة الحالية
+    let timerInt=null; let totalSeconds=0; let qSeconds=0; let usedSkip=false; let used5050=false;
+
+    function startGame(){
+      game = {
+        name: playerName.value.trim()||'لاعب',
+        mode: modeSelect.value,
+        secs: Number(secPerQ.value)||0,
+        pool: shuffle(bank.slice()),
+        total: countSelect.value==='all'? bank.length : Math.min(parseInt(countSelect.value), bank.length),
+        score:0, streak:0, best:0, lives:3, index:0, right:0, wrong:0
+      };
+      usedSkip=false; used5050=false; totalSeconds=0; qSeconds=0;
+      hud.name.textContent = game.name; hud.lives.textContent = game.mode==='classic'? game.lives : '∞';
+      hud.score.textContent = game.score; hud.streak.textContent = game.streak; hud.index.textContent = `0/${game.total}`;
+      hud.time.textContent = game.mode==='zen'? '—' : fmt(game.secs);
+      show('game');
+      nextQuestion();
+      if(game.mode!=='zen' && game.secs>0) startTick(); else stopTick();
+    }
+
+    function startTick(){ stopTick(); timerInt=setInterval(()=>{ totalSeconds++; qSeconds++; if(game){ hud.time.textContent = fmt(game.secs-qSeconds); if(qSeconds>=game.secs){ timesUp(); } } },1000); }
+    function stopTick(){ if(timerInt){ clearInterval(timerInt); timerInt=null; } }
+
+    function fmt(n){ n=Math.max(0,n); const m=Math.floor(n/60), s=n%60; return `${m}:${s.toString().padStart(2,'0')}` }
+
+    function timesUp(){ lockChoices(); flashWrong(); applyWrong(); btnNext.disabled=false; }
+
+    function nextQuestion(){
+      if(game.index>=game.total){ return finishGame(); }
+      const x = game.pool[game.index];
+      hud.index.textContent = `${game.index+1}/${game.total}`;
+      qtext.textContent = x.q;
+      // إعداد الخيارات مع خلط
+      const entries = [ ['A',x.A], ['B',x.B], ['C',x.C], ['D',x.D] ];
+      const mixed = shuffle(entries);
+      choicesUL.innerHTML='';
+      mixed.forEach(([key,txt])=>{
+        const li = document.createElement('li');
+        li.className='choice'; li.setAttribute('data-key',key); li.textContent = txt;
+        li.onclick = ()=> pick(li, key, x.correct);
+        choicesUL.appendChild(li);
+      });
+      btnNext.disabled=true;
+      if(game.mode!=='zen' && game.secs>0){ qSeconds=0; hud.time.textContent = fmt(game.secs); }
+    }
+
+    function pick(li, key, correct){
+      if(li.classList.contains('locked')) return;
+      lockChoices();
+      if(key===correct){
+        li.classList.add('correct');
+        const gain = 10 + (game.mode==='speed'? 5:0) + Math.min(game.streak*2,10);
+        game.score += gain;
+        game.streak++; game.best = Math.max(game.best, game.streak); game.right++;
+        if(game.mode==='speed' && game.secs>0){ // مكافأة سرعة
+          const remain = Math.max(0, game.secs - qSeconds);
+          game.score += Math.floor(remain/2);
+        }
+        confettiBurst();
+      } else {
+        li.classList.add('wrong');
+        flashWrong();
+        applyWrong();
+      }
+      hud.score.textContent = game.score; hud.streak.textContent = game.streak;
+      btnNext.disabled=false;
+    }
+
+    function applyWrong(){
+      game.wrong++; game.streak=0;
+      if(game.mode==='classic'){ game.lives--; hud.lives.textContent = game.lives; if(game.lives<=0){ return finishGame(); } }
+    }
+
+    function lockChoices(){
+      [...choicesUL.children].forEach(li=>li.classList.add('locked'));
+    }
+
+    function flashWrong(){
+      document.body.animate([{backgroundColor:'#2a0d12'},{backgroundColor:'transparent'}],{duration:400});
+    }
+
+    btnNext.onclick = ()=>{ game.index++; nextQuestion(); };
+
+    btnSkip.onclick = ()=>{
+      if(usedSkip){ alert('استخدمتَ التجاوز بالفعل.'); return; }
+      usedSkip=true; game.index++; nextQuestion();
+    };
+
+    btn5050.onclick = ()=>{
+      if(used5050){ alert('استخدمتَ 50/50 بالفعل.'); return; }
+      used5050=true;
+      // اخفِ خيارين خاطئين
+      const correctKey = bank[game.pool[game.index].id] ? bank[game.pool[game.index].id].correct : game.pool[game.index].correct;
+      const items=[...choicesUL.children];
+      const wrongs = items.filter(li=> li.getAttribute('data-key') !== game.pool[game.index].correct);
+      shuffle(wrongs).slice(0,2).forEach(li=>{ li.style.opacity=.35; li.style.pointerEvents='none'; });
+    };
+
+    function finishGame(){
+      stopTick();
+      const total = game.right + game.wrong;
+      endName.textContent = game.name;
+      statScore.textContent = game.score;
+      statRight.textContent = game.right;
+      statWrong.textContent = game.wrong;
+      statBest.textContent = game.best;
+      statAcc.textContent = total? Math.round((game.right/total)*100)+'%' : '0%';
+      statTime.textContent = fmt(totalSeconds);
+      // لوحة الصدارة المحلية
+      const board = loadBoard();
+      board.push({ name:game.name, score:game.score, acc: statAcc.textContent, date: new Date().toLocaleString('ar'), mode: game.mode });
+      board.sort((a,b)=> b.score-a.score);
+      const top = board.slice(0,20);
+      saveBoard(top);
+      renderBoard(top);
+      show('end');
+    }
+
+    function loadBoard(){ try{ return JSON.parse(localStorage.getItem(LS_BOARD))||[] }catch{ return [] } }
+    function saveBoard(arr){ localStorage.setItem(LS_BOARD, JSON.stringify(arr)); }
+    function renderBoard(arr){
+      if(!arr.length){ boardTable.innerHTML = '<tr><td class="mini">لا توجد نتائج بعد.</td></tr>'; return; }
+      boardTable.innerHTML = '<tr><th>الترتيب</th><th>الاسم</th><th>النقاط</th><th>الدقة</th><th>النمط</th><th>التاريخ</th></tr>' +
+        arr.map((x,i)=>`<tr><td>${i+1}</td><td>${escapeHTML(x.name)}</td><td>${x.score}</td><td>${x.acc}</td><td>${x.mode}</td><td>${x.date}</td></tr>`).join('');
+    }
+
+    btnReplay.onclick = ()=>{ startGame(); };
+    btnHome.onclick = ()=>{ show('start'); };
+
+    /*********** اختصارات لوحة المفاتيح ***********/
+    document.addEventListener('keydown', (e)=>{
+      const k=e.key;
+      if(screens.game.classList.contains('active')){
+        if(['1','2','3','4'].includes(k)){
+          const i=parseInt(k)-1; const li=choicesUL.children[i]; if(li) li.click();
+        }
+        if(k==='Enter' && !btnNext.disabled) btnNext.click();
+      }
+    });
+
+    /*********** تحسينات واجهة ***********/
+    function escapeHTML(s){return s.replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m]))}
+
+    /*********** كونفيتي بسيط ***********/
+    const c=document.getElementById('confetti'); const cx=c.getContext('2d');
+    let confs=[]; function resize(){ c.width=innerWidth; c.height=innerHeight; } window.addEventListener('resize',resize); resize();
+    function confettiBurst(){
+      for(let i=0;i<40;i++) confs.push({x:Math.random()*c.width,y:0,vy:2+Math.random()*4,vx:-2+Math.random()*4, s:4+Math.random()*6, a:1, hue: Math.random()*360});
+    }
+    function loop(){ cx.clearRect(0,0,c.width,c.height); confs.forEach(p=>{ cx.globalAlpha=p.a; cx.fillStyle=`hsl(${p.hue},90%,60%)`; cx.fillRect(p.x,p.y,p.s,p.s); p.x+=p.vx; p.y+=p.vy; p.vy*=1.01; p.a*=0.985;}); confs=confs.filter(p=>p.a>0.05 && p.y<c.height+20); requestAnimationFrame(loop);} loop();
+
+    /*********** تشغيل أولي ***********/
+    renderTable();
+  </script>
+</body>
+</html>
